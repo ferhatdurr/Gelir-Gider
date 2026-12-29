@@ -12,7 +12,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pywebview pyinstaller
-      - run: pyinstaller --onefile --noconsole --add-data "gelir_gider_takip.html;." app.py
+      - run: pyinstaller --onefile --noconsole --add-data "gelir_gider_takip_uygulamas.html;." app.py
       - uses: actions/upload-artifact@v4
         with:
           name: GelirGiderTakip-EXE
