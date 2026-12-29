@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelir & Gider Takip Uygulaması</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen py-6 px-4 sm:px-6 lg:px-8">
+
+    <!-- Ana Konteyner: Ortalanmış ve Ferah Yapı -->
+    <div class="max-w-5xl mx-auto space-y-6">
+
+        <!-- Üst Başlık ve Dışa Aktarma Butonu -->
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Gelir & Gider Takip</h1>
+                <p class="text-sm text-slate-500 mt-1">Kişisel bütçenizi kolayca yönetin ve anlık bakiyenizi takip edin.</p>
+            </div>
+            <button id="exportCsvBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900 cursor-pointer">
+                <!-- İndirme İkonu -->
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                Excel / CSV İndir
+            </button>
+        </header>
+
+        <!-- Bildirim (Toast) Mesaj Kutusu (alert() yerine) -->
+        <div id="toastMessage" class="hidden fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all duration-300 transform translate-y-2 opacity-0"></div>
+
+        <!-- 1. Üst Özet Kartları (KPI) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <!-- Toplam Gelir -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-emerald-700">Toplam Gelir</p>
+                    <h2 id="totalIncome" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1">₺0,00</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Toplam Gider -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-rose-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-rose-700">Toplam Gider</p>
+                    <h2 id="totalExpense" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-1">₺0,00</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Net Bakiye -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-blue-100 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-blue-700">Net Bakiye</p>
+                    <h2 id="netBalance" class="text-2xl sm:text-3xl font-bold text-blue-600 mt-1">₺0,00</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Hızlı İşlem Ekleme / Düzenleme Formu -->
+        <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="formTitle" class="text-lg font-semibold text-slate-900">Yeni İşlem Ekle</h3>
+                <button id="cancelEditBtn" type="button" class="hidden text-sm font-medium text-slate-500 hover:text-slate-800 cursor-pointer">
+                    Düzenlemeyi İptal Et
+                </button>
+            </div>
+            
+            <form id="transactionForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+                <!-- Tarih -->
+                <div class="lg:col-span-2">
+                    <label for="inputDate" class="block text-xs font-medium text-slate-600 mb-1.5">Tarih</label>
+                    <input type="date" id="inputDate" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                </div>
+
+                <!-- Açıklama -->
+                <div class="lg:col-span-4">
+                    <label for="inputDesc" class="block text-xs font-medium text-slate-600 mb-1.5">Açıklama</label>
+                    <input type="text" id="inputDesc" placeholder="Örn: Maaş, Market, Fatura..." required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                </div>
+
+                <!-- Tür -->
+                <div class="lg:col-span-2">
+                    <label for="inputType" class="block text-xs font-medium text-slate-600 mb-1.5">Tür</label>
+                    <select id="inputType" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                        <option value="Gelir">Gelir</option>
+                        <option value="Gider">Gider</option>
+                    </select>
+                </div>
+
+                <!-- Tutar -->
+                <div class="lg:col-span-2">
+                    <label for="inputAmount" class="block text-xs font-medium text-slate-600 mb-1.5">Tutar (TL)</label>
+                    <input type="number" id="inputAmount" placeholder="0.00" step="0.01" min="0.01" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                </div>
+
+                <!-- Ekle / Güncelle Butonu -->
+                <div class="lg:col-span-2">
+                    <button id="submitBtn" type="submit" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 cursor-pointer">
+                        Ekle
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- 3. İşlem Listesi ve Kontroller -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <!-- Filtre ve Arama Üst Çubuğu -->
+            <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <h3 class="text-lg font-semibold text-slate-900">İşlem Geçmişi</h3>
+                
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <!-- Arama Kutusu -->
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 transform -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input type="text" id="searchInput" placeholder="Açıklamada ara..." class="w-full sm:w-56 pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                    </div>
+
+                    <!-- Tür Filtresi -->
+                    <select id="filterType" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                        <option value="Tümü">Tüm İşlemler</option>
+                        <option value="Gelir">Sadece Gelirler</option>
+                        <option value="Gider">Sadece Giderler</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tablo Alanı (Mobilde yatay kaydırılabilir) -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <th class="px-6 py-3.5">Tarih</th>
+                            <th class="px-6 py-3.5">Açıklama</th>
+                            <th class="px-6 py-3.5">Tür</th>
+                            <th class="px-6 py-3.5 text-right">Tutar</th>
+                            <th class="px-6 py-3.5 text-right">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- İşlemler JavaScript ile buraya eklenecek -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Kayıt Bulunamadı Durumu -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center">
+                <div class="w-12 h-12 mx-auto bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <p class="text-slate-600 font-medium">Gösterilecek işlem bulunamadı.</p>
+                <p class="text-slate-400 text-sm mt-1">Yukarıdaki formdan yeni bir gelir veya gider ekleyebilirsiniz.</p>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // --- Uygulama Durumu (State) ve Sabitler ---
+        const STORAGE_KEY = 'gelir_gider_verileri_v1';
+        let transactions = [];
+        let editingId = null;
+
+        // DOM Elemanları
+        const form = document.getElementById('transactionForm');
+        const inputDate = document.getElementById('inputDate');
+        const inputDesc = document.getElementById('inputDesc');
+        const inputType = document.getElementById('inputType');
+        const inputAmount = document.getElementById('inputAmount');
+        const submitBtn = document.getElementById('submitBtn');
+        const formTitle = document.getElementById('formTitle');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+        const totalIncomeEl = document.getElementById('totalIncome');
+        const totalExpenseEl = document.getElementById('totalExpense');
+        const netBalanceEl = document.getElementById('netBalance');
+
+        const searchInput = document.getElementById('searchInput');
+        const filterType = document.getElementById('filterType');
+        const tableBody = document.getElementById('transactionTableBody');
+        const emptyState = document.getElementById('emptyState');
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const toastEl = document.getElementById('toastMessage');
+
+        // --- Yardımcı Fonksiyonlar ---
+
+        // Bugünün tarihini YYYY-MM-DD formatında al
+        function getTodayDateString() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Sayıyı Türk Lirası formatına çevir (Örn: ₺1.250,50)
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('tr-TR', {
+                style: 'currency',
+                currency: 'TRY',
+                minimumFractionDigits: 2
+            }).format(amount);
+        }
+
+        // Tarihi DD.MM.YYYY formatına çevir
+        function formatDisplayDate(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        // Özel bildirim mesajı göster (alert() kullanmadan)
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            clearTimeout(toastTimeout);
+            toastEl.textContent = message;
+            toastEl.className = 'fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all duration-300 transform';
+            
+            if (type === 'success') {
+                toastEl.classList.add('bg-emerald-600');
+            } else if (type === 'error') {
+                toastEl.classList.add('bg-rose-600');
+            } else {
+                toastEl.classList.add('bg-slate-800');
+            }
+
+            // Görünür yap
+            requestAnimationFrame(() => {
+                toastEl.classList.remove('translate-y-2', 'opacity-0', 'hidden');
+            });
+
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toastEl.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        // --- Veri Yönetimi (localStorage) ---
+
+        function loadData() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    transactions = JSON.parse(stored);
+                } else {
+                    // İlk açılışta boş kalmaması için 3 adet örnek işlem
+                    const today = getTodayDateString();
+                    transactions = [
+                        { id: '1', date: today, desc: 'Aylık Maaş', type: 'Gelir', amount: 35000 },
+                        { id: '2', date: today, desc: 'Market Alışverişi', type: 'Gider', amount: 2450.50 },
+                        { id: '3', date: today, desc: 'Elektrik & Su Faturası', type: 'Gider', amount: 890 }
+                    ];
+                    saveData();
+                }
+            } catch (err) {
+                console.error('Veri yüklenirken hata:', err);
+                transactions = [];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            } catch (err) {
+                console.error('Veri kaydedilirken hata:', err);
+                showToast('Veriler kaydedilirken bir hata oluştu.', 'error');
+            }
+        }
+
+        // --- Arayüz Güncelleme (Render) ---
+
+        function updateKPIs() {
+            const totalIncome = transactions
+                .filter(t => t.type === 'Gelir')
+                .reduce((sum, t) => sum + Number(t.amount), 0);
+
+            const totalExpense = transactions
+                .filter(t => t.type === 'Gider')
+                .reduce((sum, t) => sum + Number(t.amount), 0);
+
+            const netBalance = totalIncome - totalExpense;
+
+            totalIncomeEl.textContent = formatCurrency(totalIncome);
+            totalExpenseEl.textContent = formatCurrency(totalExpense);
+            netBalanceEl.textContent = formatCurrency(netBalance);
+
+            // Bakiye negatifse rengi hafif uyarlama
+            if (netBalance < 0) {
+                netBalanceEl.classList.remove('text-blue-600');
+                netBalanceEl.classList.add('text-rose-600');
+            } else {
+                netBalanceEl.classList.remove('text-rose-600');
+                netBalanceEl.classList.add('text-blue-600');
+            }
+        }
+
+        function renderTable() {
+            const searchTerm = searchInput.value.trim().toLocaleLowerCase('tr-TR');
+            const selectedType = filterType.value;
+
+            // Filtreleme
+            const filtered = transactions.filter(t => {
+                const matchesSearch = t.desc.toLocaleLowerCase('tr-TR').includes(searchTerm);
+                const matchesType = selectedType === 'Tümü' || t.type === selectedType;
+                return matchesSearch && matchesType;
+            });
+
+            // Tarihe göre en yeni en üstte sırala
+            filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            tableBody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors';
+
+                const isIncome = t.type === 'Gelir';
+                const badgeClass = isIncome
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border border-rose-200';
+                const amountClass = isIncome ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold';
+                const sign = isIncome ? '+' : '-';
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-slate-600">${formatDisplayDate(t.date)}</td>
+                    <td class="px-6 py-4 text-slate-900 font-medium">${escapeHtml(t.desc)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeClass}">
+                            ${t.type}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right ${amountClass}">
+                        ${sign}${formatCurrency(Number(t.amount))}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right space-x-2">
+                        <button onclick="startEdit('${t.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer">
+                            Düzenle
+                        </button>
+                        <button onclick="deleteTransaction('${t.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer">
+                            Sil
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Güvenlik için HTML kaçış fonksiyonu
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function refreshUI() {
+            updateKPIs();
+            renderTable();
+        }
+
+        // --- Form İşlemleri (Ekle / Düzenle / Sil) ---
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const date = inputDate.value;
+            const desc = inputDesc.value.trim();
+            const type = inputType.value;
+            const amount = parseFloat(inputAmount.value);
+
+            if (!date || !desc || isNaN(amount) || amount <= 0) {
+                showToast('Lütfen tüm alanları geçerli şekilde doldurun.', 'error');
+                return;
+            }
+
+            if (editingId) {
+                // Mevcut işlemi güncelle
+                const index = transactions.findIndex(t => t.id === editingId);
+                if (index !== -1) {
+                    transactions[index] = { id: editingId, date, desc, type, amount };
+                    showToast('İşlem başarıyla güncellendi.', 'success');
+                }
+                resetFormState();
+            } else {
+                // Yeni işlem ekle
+                const newTransaction = {
+                    id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                    date,
+                    desc,
+                    type,
+                    amount
+                };
+                transactions.push(newTransaction);
+                showToast('Yeni işlem eklendi.', 'success');
+                
+                // Açıklama ve tutarı temizle, tarihi ve türü koru (hızlı giriş için)
+                inputDesc.value = '';
+                inputAmount.value = '';
+                inputDesc.focus();
+            }
+
+            saveData();
+            refreshUI();
+        });
+
+        window.startEdit = function(id) {
+            const item = transactions.find(t => t.id === id);
+            if (!item) return;
+
+            editingId = id;
+            inputDate.value = item.date;
+            inputDesc.value = item.desc;
+            inputType.value = item.type;
+            inputAmount.value = item.amount;
+
+            formTitle.textContent = 'İşlemi Düzenle';
+            submitBtn.textContent = 'Güncelle';
+            submitBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            submitBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+            cancelEditBtn.classList.remove('hidden');
+
+            // Forma doğru yumuşak kaydır
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            inputDesc.focus();
+        };
+
+        function resetFormState() {
+            editingId = null;
+            formTitle.textContent = 'Yeni İşlem Ekle';
+            submitBtn.textContent = 'Ekle';
+            submitBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+            submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+            cancelEditBtn.classList.add('hidden');
+            inputDate.value = getTodayDateString();
+            inputDesc.value = '';
+            inputAmount.value = '';
+        }
+
+        cancelEditBtn.addEventListener('click', resetFormState);
+
+        window.deleteTransaction = function(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            if (editingId === id) {
+                resetFormState();
+            }
+            saveData();
+            refreshUI();
+            showToast('İşlem silindi.', 'info');
+        };
+
+        // --- Arama ve Filtre Dinleyicileri ---
+        searchInput.addEventListener('input', renderTable);
+        filterType.addEventListener('change', renderTable);
+
+        // --- Excel / CSV Dışa Aktarma (UTF-8 BOM ile) ---
+        exportCsvBtn.addEventListener('click', function() {
+            if (transactions.length === 0) {
+                showToast('Dışa aktarılacak işlem bulunmuyor.', 'error');
+                return;
+            }
+
+            // Excel'de Türkçe karakterler ve sütunların doğru ayrılması için UTF-8 BOM + noktalı virgül (;)
+            const headers = ['Tarih', 'Açıklama', 'Tür', 'Tutar (TL)'];
+            const rows = transactions.map(t => {
+                const safeDesc = `"${String(t.desc).replace(/"/g, '""')}"`;
+                const formattedAmount = String(t.amount).replace('.', ',');
+                return [formatDisplayDate(t.date), safeDesc, t.type, formattedAmount].join(';');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `gelir_gider_raporu_${getTodayDateString()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Excel / CSV dosyası indirildi.', 'success');
+        });
+
+        // --- Başlangıç Kurulumu ---
+        inputDate.value = getTodayDateString();
+        loadData();
+        refreshUI();
+    </script>
+</body>
+</html>
